@@ -30,6 +30,11 @@ module "eks" {
     "arn:aws:iam::061624868468:user/pavan",
   ]
 
+  # Read-only access for the plan role, so pull requests can plan the cluster resources.
+  view_principal_arns = [
+    "arn:aws:iam::061624868468:role/us-staffing-github-plan",
+  ]
+
   node_instance_types = ["t3.medium"]
   node_min_size       = 2
   node_desired_size   = 2
