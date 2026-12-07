@@ -25,7 +25,9 @@ resource "aws_eks_access_policy_association" "viewers" {
 
   cluster_name  = aws_eks_cluster.this.name
   principal_arn = each.value.principal_arn
-  policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSViewPolicy"
+  # AdminView (not plain View) so the plan role can read Helm release records,
+  # which Helm keeps as Kubernetes secrets. Still read only: it cannot change anything.
+  policy_arn = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSAdminViewPolicy"
 
   access_scope {
     type = "cluster"
