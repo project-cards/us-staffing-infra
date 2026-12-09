@@ -35,7 +35,16 @@ module "eks" {
     "arn:aws:iam::061624868468:role/us-staffing-github-plan",
   ]
 
-  node_instance_types = ["t3.medium"]
+  # Worker nodes: size and count.
+  # WHY: t3.small (2 vCPU, 2 GiB) is enough for dev today. Measured on 2026-12-09, the
+  #      two t3.medium nodes used about 4% of their CPU and 22% of their memory.
+  #      t3.small costs half: about $1.08 a day for two nodes, instead of $2.15.
+  # LIMIT: a t3.small holds at most 11 pods (a t3.medium holds 17). The platform
+  #        add-ons will need a third node, or t3.medium again.
+  # CHANGES: AWS can't resize a node group in place, so Terraform replaces it. The old
+  #          nodes are removed, then new ones are created. Pods wait a few minutes in
+  #          between. Nothing is lost: Argo CD's settings live in the cluster, not on the nodes.
+  node_instance_types = ["t3.small"]
   node_min_size       = 2
   node_desired_size   = 2
   node_max_size       = 4
