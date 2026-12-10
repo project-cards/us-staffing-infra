@@ -1,0 +1,37 @@
+#!/bin/bash
+# ----------------------------------------------------------------------------
+# Runner machine: first-start script. The machine runs it once, as root.
+# Its log is /var/log/cloud-init-output.log.
+#
+#   1. Swap: disk space used as spare memory, so a big code scan doesn't crash
+#   2. The tools the runner and its jobs need
+#   3. A user for the runner (jobs never run as root)
+#   4. The GitHub runner program (pinned, checked against its published checksum)
+#
+# Registering the runner with GitHub is a manual step, because it needs a
+# one-time code from the repo's settings. See docs/SONARQUBE-RUNNER.md.
+# ----------------------------------------------------------------------------
+set -euxo pipefail
+
+# 1. Swap (dd, not fallocate: it works on every file system)
+dd if=/dev/zero of=/swapfile bs=1M count=$((${swap_gb} * 1024)) status=none
+chmod 600 /swapfile
+mkswap /swapfile
+swapon /swapfile
+echo '/swapfile none swap defaults 0 0' >> /etc/fstab
+
+# 2. Tools: the runner needs libicu; the jobs need git, unzip and jq
+dnf install -y git jq unzip tar gzip libicu
+
+# 3. The runner's own user
+useradd --create-home --shell /bin/bash runner
+
+# 4. The runner program, in /opt/actions-runner, owned by the runner user
+install -d -o runner -g runner /opt/actions-runner
+cd /opt/actions-runner
+curl -fsSL -o runner.tar.gz \
+  "https://github.com/actions/runner/releases/download/v${runner_version}/actions-runner-linux-x64-${runner_version}.tar.gz"
+echo "${runner_sha256}  runner.tar.gz" | sha256sum -c -
+tar -xzf runner.tar.gz
+rm runner.tar.gz
+chown -R runner:runner /opt/actions-runner
