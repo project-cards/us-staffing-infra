@@ -11,6 +11,7 @@ Settings and state for the development environment (account 061624868468, region
 | eks | `dev/eks/terraform.tfstate` |
 | data | `dev/data/terraform.tfstate` |
 | apps-config | `dev/apps-config/terraform.tfstate` |
+| ci-tools | `dev/ci-tools/terraform.tfstate` |
 
 Bucket: `us-staffing-tfstate-061624868468-ap-south-1`
 
