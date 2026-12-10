@@ -1,0 +1,75 @@
+#!/bin/bash
+# ----------------------------------------------------------------------------
+# SonarQube machine: first-start script. The machine runs it once, as root.
+# Its log is /var/log/cloud-init-output.log.
+#
+#   1. Docker, and the Docker Compose plugin
+#   2. The system settings SonarQube's search engine needs
+#   3. SonarQube and its PostgreSQL database, started with Docker Compose
+#
+# The database password is made here, on the machine, and never leaves it.
+# The database is only reachable from SonarQube, inside Docker.
+# ----------------------------------------------------------------------------
+set -euxo pipefail
+
+# 1. Docker, and the Compose plugin (pinned, checked against its published checksum)
+dnf install -y docker
+systemctl enable --now docker
+mkdir -p /usr/local/lib/docker/cli-plugins
+curl -fsSL -o /usr/local/lib/docker/cli-plugins/docker-compose \
+  "https://github.com/docker/compose/releases/download/${compose_version}/docker-compose-linux-x86_64"
+echo "${compose_sha256}  /usr/local/lib/docker/cli-plugins/docker-compose" | sha256sum -c -
+chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+
+# 2. Settings for SonarQube's search engine (Elasticsearch). It refuses to start without them.
+cat > /etc/sysctl.d/99-sonarqube.conf <<'EOF'
+vm.max_map_count=524288
+fs.file-max=131072
+EOF
+sysctl --system
+
+# 3. SonarQube and its database. Only root can read this folder.
+install -d -m 700 /opt/sonarqube
+umask 077
+echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" > /opt/sonarqube/.env
+
+cat > /opt/sonarqube/compose.yaml <<'EOF'
+services:
+  db:
+    image: ${postgres_image}
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sonar
+      POSTGRES_DB: sonar
+      POSTGRES_PASSWORD: $${POSTGRES_PASSWORD}
+    volumes:
+      - db:/var/lib/postgresql/data
+
+  sonarqube:
+    image: ${sonarqube_image}
+    restart: unless-stopped
+    depends_on: [db]
+    environment:
+      SONAR_JDBC_URL: jdbc:postgresql://db:5432/sonar
+      SONAR_JDBC_USERNAME: sonar
+      SONAR_JDBC_PASSWORD: $${POSTGRES_PASSWORD}
+    ulimits:
+      nofile: { soft: 131072, hard: 131072 }
+      nproc: { soft: 8192, hard: 8192 }
+    ports:
+      - "9000:9000"
+    volumes:
+      - data:/opt/sonarqube/data
+      - extensions:/opt/sonarqube/extensions
+      - logs:/opt/sonarqube/logs
+
+volumes:
+  db: {}
+  data: {}
+  extensions: {}
+  logs: {}
+EOF
+
+# "restart: unless-stopped" brings both back by themselves after every machine start.
+cd /opt/sonarqube
+docker compose up -d
