@@ -35,6 +35,12 @@ module "eks" {
     "arn:aws:iam::061624868468:role/us-staffing-github-plan",
   ]
 
+  # The app pipelines' role may READ the app namespace only, to check each
+  # deploy (phases 8 and 9): new image running, pods ready, smoke test passed.
+  namespace_view_principals = {
+    "arn:aws:iam::061624868468:role/us-staffing-app-ecr-push" = ["us-staffing-dev"]
+  }
+
   # Worker nodes: size and count.
   # WHY: t3.small (2 vCPU, 2 GiB) is enough for dev today. Measured on 2026-12-09, the
   #      two t3.medium nodes used about 4% of their CPU and 22% of their memory.

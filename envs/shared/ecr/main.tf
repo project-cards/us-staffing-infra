@@ -16,3 +16,20 @@ module "ecr" {
     owner   = "pavan"
   }
 }
+
+# WHY: phase 5 of the app pipelines signs every image with this key (Cosign).
+#      Later, the cluster can refuse any image that isn't signed with it.
+#      Only the app pipeline role may sign; it can't manage or delete the key.
+# CREATES: a KMS signing key and alias/us-staffing-image-signing (about $1 a month).
+module "image_signing" {
+  source = "../../../modules/image-signing"
+
+  alias_name       = "us-staffing-image-signing"
+  description      = "Signs us-staffing container images (Cosign). The private key never leaves KMS."
+  signer_role_arns = ["arn:aws:iam::061624868468:role/us-staffing-app-ecr-push"]
+
+  tags = {
+    project = "us-staffing"
+    owner   = "pavan"
+  }
+}

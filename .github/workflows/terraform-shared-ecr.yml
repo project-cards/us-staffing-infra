@@ -1,11 +1,12 @@
 # ----------------------------------------------------------------------------
 # terraform-shared-ecr.yml
 #
-# Runs Terraform for the DEV network.
+# Runs Terraform for the SHARED stack: the image repositories (ECR) and the
+# image-signing key.
 #
 # Same kitchen as before, two stations:
 #   - PLAN  on every pull request into develop (read-only role, changes nothing)
-#   - APPLY after the merge into develop (dev role, builds the VPC)
+#   - APPLY after the merge into develop (dev role, builds the repos and the key)
 # ----------------------------------------------------------------------------
 
 name: terraform-shared-ecr
@@ -13,10 +14,10 @@ name: terraform-shared-ecr
 on:
   pull_request:
     branches: [develop]
-    paths: ["envs/shared/ecr/**", "modules/ecr/**", ".github/workflows/terraform-shared-ecr.yml"]
+    paths: ["envs/shared/ecr/**", "modules/ecr/**", "modules/image-signing/**", ".github/workflows/terraform-shared-ecr.yml"]
   push:
     branches: [develop]
-    paths: ["envs/shared/ecr/**", "modules/ecr/**", ".github/workflows/terraform-shared-ecr.yml"]
+    paths: ["envs/shared/ecr/**", "modules/ecr/**", "modules/image-signing/**", ".github/workflows/terraform-shared-ecr.yml"]
   workflow_dispatch: {}
 
 permissions:
@@ -53,6 +54,7 @@ jobs:
         working-directory: ${{ env.STACK_DIR }}
         run: |
           terraform fmt -check -recursive ../../../modules/ecr
+          terraform fmt -check -recursive ../../../modules/image-signing
           terraform fmt -check
           terraform init -input=false
           terraform validate -no-color
