@@ -41,4 +41,8 @@ module "external_secrets" {
   chart_version     = "2.15.0"
   oidc_provider_arn = data.aws_iam_openid_connect_provider.cluster.arn
   oidc_host         = replace(data.aws_eks_cluster.this.identity[0].oidc[0].issuer, "https://", "")
+
+  # WHY: the ExternalSecret writes into the argocd namespace, so Argo CD's
+  #      namespace must exist first (this reference orders it).
+  argocd_namespace = module.argocd.namespace
 }
