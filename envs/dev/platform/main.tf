@@ -23,3 +23,22 @@ module "argocd" {
   namespace     = "argocd"
   chart_version = "7.7.11"
 }
+
+# WHY: the cluster's login provider. The External Secrets role trusts it, so
+#      only pods of the right service account can use that role.
+# CREATES NOTHING: a lookup of the provider that already exists (in the EKS stack).
+data "aws_iam_openid_connect_provider" "cluster" {
+  url = data.aws_eks_cluster.this.identity[0].oidc[0].issuer
+}
+
+# WHY: connects the cluster to Secrets Manager (step 2 of the plan): the empty
+#      GitHub App secret, the role that reads it, and the External Secrets install.
+#      The values are added to the secret by hand, not here.
+module "external_secrets" {
+  source = "../../../modules/external-secrets"
+
+  namespace         = "external-secrets"
+  chart_version     = "2.15.0"
+  oidc_provider_arn = data.aws_iam_openid_connect_provider.cluster.arn
+  oidc_host         = replace(data.aws_eks_cluster.this.identity[0].oidc[0].issuer, "https://", "")
+}

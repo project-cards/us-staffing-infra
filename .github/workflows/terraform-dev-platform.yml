@@ -13,10 +13,10 @@ name: terraform-dev-platform
 on:
   pull_request:
     branches: [develop]
-    paths: ["envs/dev/platform/**", "modules/argocd/**", ".github/workflows/terraform-dev-platform.yml"]
+    paths: ["envs/dev/platform/**", "modules/argocd/**", "modules/external-secrets/**", ".github/workflows/terraform-dev-platform.yml"]
   push:
     branches: [develop]
-    paths: ["envs/dev/platform/**", "modules/argocd/**", ".github/workflows/terraform-dev-platform.yml"]
+    paths: ["envs/dev/platform/**", "modules/argocd/**", "modules/external-secrets/**", ".github/workflows/terraform-dev-platform.yml"]
   workflow_dispatch: {}
 
 permissions:
@@ -53,6 +53,7 @@ jobs:
         working-directory: ${{ env.STACK_DIR }}
         run: |
           terraform fmt -check -recursive ../../../modules/argocd
+          terraform fmt -check -recursive ../../../modules/external-secrets
           terraform fmt -check
           terraform init -input=false
           terraform validate -no-color
