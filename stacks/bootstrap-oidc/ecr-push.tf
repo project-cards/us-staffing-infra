@@ -83,6 +83,9 @@ data "aws_iam_policy_document" "ecr_push_permissions" {
       "ecr:PutImage",
       "ecr:BatchGetImage",
       "ecr:DescribeImages",
+      # Read-back only, for the signature check after a push (cosign verify).
+      # It reads the image's layers and signature, and can't delete or overwrite anything.
+      "ecr:GetDownloadUrlForLayer",
     ]
     resources = ["arn:aws:ecr:${var.region}:${data.aws_caller_identity.current.account_id}:repository/us-staffing-*"]
   }
