@@ -20,8 +20,11 @@ mkswap /swapfile
 swapon /swapfile
 echo '/swapfile none swap defaults 0 0' >> /etc/fstab
 
-# 2. Tools: the runner needs libicu; the jobs need git, unzip and jq
-dnf install -y git jq unzip tar gzip libicu
+# 2. Tools: the runner needs libicu; the jobs need git, unzip and jq.
+#    gnupg2 (full) gives gpg-agent and dirmngr, which the SonarQube scanner's
+#    signature check needs. --allowerasing replaces the minimal gnupg2 that the
+#    Amazon Linux image ships with, because the two conflict.
+dnf install -y --allowerasing git jq unzip tar gzip libicu gnupg2
 
 # 3. The runner's own user
 useradd --create-home --shell /bin/bash runner
