@@ -47,12 +47,14 @@ module "eks" {
   #      t3.small costs half: about $1.08 a day for two nodes, instead of $2.15.
   # LIMIT: a t3.small holds at most 11 pods (a t3.medium holds 17). The platform
   #        add-ons will need a third node, or t3.medium again.
-  # CHANGES: AWS can't resize a node group in place, so Terraform replaces it. The old
-  #          nodes are removed, then new ones are created. Pods wait a few minutes in
-  #          between. Nothing is lost: Argo CD's settings live in the cluster, not on the nodes.
+  # CHANGES: a change to the instance type replaces the node group: the old nodes are
+  #          removed, then new ones are created, and pods wait a few minutes in between.
+  #          A change to the count (desired size) is applied in place: AWS adds or removes
+  #          nodes without replacing the group. Nothing is lost either way: Argo CD's
+  #          settings live in the cluster, not on the nodes.
   node_instance_types = ["t3.small"]
   node_min_size       = 2
-  node_desired_size   = 2
+  node_desired_size   = 3
   node_max_size       = 4
 
   tags = {
