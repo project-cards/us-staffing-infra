@@ -71,6 +71,9 @@ resource "aws_subnet" "app" {
     Name                              = "${var.name}-private-app-${var.azs[count.index]}"
     tier                              = "app"
     "kubernetes.io/role/internal-elb" = "1"
+    # The cluster tag lets the load balancer controller find these subnets. "shared" means
+    # the cluster uses them without owning them. The cluster name is the stack's name.
+    "kubernetes.io/cluster/${var.name}" = "shared"
   })
 }
 
