@@ -24,6 +24,14 @@ module "argocd" {
   chart_version = "7.7.11"
 }
 
+# WHY: metrics-server reports CPU and memory use, which autoscaling reads.
+#      It's the first platform add-on, so the Cluster Autoscaler can use it.
+module "metrics_server" {
+  source = "../../../modules/metrics-server"
+
+  chart_version = "3.13.1"
+}
+
 # WHY: the cluster's login provider. The External Secrets role trusts it, so
 #      only pods of the right service account can use that role.
 # CREATES NOTHING: a lookup of the provider that already exists (in the EKS stack).
