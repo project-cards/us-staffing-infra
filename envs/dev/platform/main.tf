@@ -44,6 +44,29 @@ module "cluster_autoscaler" {
   oidc_host         = replace(data.aws_eks_cluster.this.identity[0].oidc[0].issuer, "https://", "")
 }
 
+# WHY: the VPC the cluster runs in. The load balancer controller needs its ID.
+# CREATES NOTHING: a lookup of the VPC that already exists (in the network stack).
+data "aws_vpc" "this" {
+  filter {
+    name   = "tag:Name"
+    values = ["us-staffing-dev-vpc"]
+  }
+}
+
+# WHY: the AWS Load Balancer Controller. It creates the load balancer (ALB) that
+#      takes traffic into the cluster, using the subnets tagged for it. It creates
+#      no load balancer by itself; one appears when an Ingress is applied.
+module "aws_lb_controller" {
+  source = "../../../modules/aws-lb-controller"
+
+  cluster_name      = data.aws_eks_cluster.this.name
+  region            = "ap-south-1"
+  vpc_id            = data.aws_vpc.this.id
+  chart_version     = "3.7.1"
+  oidc_provider_arn = data.aws_iam_openid_connect_provider.cluster.arn
+  oidc_host         = replace(data.aws_eks_cluster.this.identity[0].oidc[0].issuer, "https://", "")
+}
+
 # WHY: the cluster's login provider. The External Secrets role trusts it, so
 #      only pods of the right service account can use that role.
 # CREATES NOTHING: a lookup of the provider that already exists (in the EKS stack).
