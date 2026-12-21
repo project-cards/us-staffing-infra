@@ -32,6 +32,18 @@ module "metrics_server" {
   chart_version = "3.13.1"
 }
 
+# WHY: adds nodes when pods can't fit, and removes them when idle. It scales the
+#      dev node group between 2 and 4. Reads the metrics that metrics-server reports.
+module "cluster_autoscaler" {
+  source = "../../../modules/cluster-autoscaler"
+
+  cluster_name      = data.aws_eks_cluster.this.name
+  region            = "ap-south-1"
+  chart_version     = "9.53.0"
+  oidc_provider_arn = data.aws_iam_openid_connect_provider.cluster.arn
+  oidc_host         = replace(data.aws_eks_cluster.this.identity[0].oidc[0].issuer, "https://", "")
+}
+
 # WHY: the cluster's login provider. The External Secrets role trusts it, so
 #      only pods of the right service account can use that role.
 # CREATES NOTHING: a lookup of the provider that already exists (in the EKS stack).
