@@ -27,6 +27,11 @@ variable "secret_arn" {
   type        = string
 }
 
+variable "secret_kms_key_arn" {
+  description = "The customer-managed KMS key that encrypts the database secret. The role may decrypt with it."
+  type        = string
+}
+
 variable "service_account_name" {
   description = "The service account that reads the secret. The IAM trust is exact on this name."
   type        = string

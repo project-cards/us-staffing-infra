@@ -52,14 +52,28 @@ resource "aws_iam_role" "reader" {
   assume_role_policy = data.aws_iam_policy_document.trust.json
 }
 
-# WHAT IT MAY DO: read the one database secret. The secret uses the AWS-managed
-# key, so no KMS statement is needed.
+# WHAT IT MAY DO: read the one database secret, and decrypt it with its key.
+# The RDS secret is encrypted with a customer-managed KMS key (the same key that
+# encrypts EKS secrets), not the AWS-managed one. The key policy delegates to IAM,
+# so this identity policy grants the decrypt. It is limited to Secrets Manager use.
 data "aws_iam_policy_document" "read_db_secret" {
   statement {
     sid       = "ReadDatabaseSecret"
     effect    = "Allow"
     actions   = ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret"]
     resources = [var.secret_arn]
+  }
+
+  statement {
+    sid       = "DecryptDatabaseSecretKey"
+    effect    = "Allow"
+    actions   = ["kms:Decrypt", "kms:DescribeKey"]
+    resources = [var.secret_kms_key_arn]
+    condition {
+      test     = "StringEquals"
+      variable = "kms:ViaService"
+      values   = ["secretsmanager.${var.region}.amazonaws.com"]
+    }
   }
 }
 

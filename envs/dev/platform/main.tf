@@ -78,13 +78,15 @@ data "aws_secretsmanager_secret" "db" {
 module "app_database_secret" {
   source = "../../../modules/app-database-secret"
 
-  name              = "us-staffing-dev"
-  namespace         = "us-staffing-dev"
-  region            = "ap-south-1"
-  secret_name       = data.aws_secretsmanager_secret.db.name
-  secret_arn        = data.aws_secretsmanager_secret.db.arn
-  oidc_provider_arn = data.aws_iam_openid_connect_provider.cluster.arn
-  oidc_host         = replace(data.aws_eks_cluster.this.identity[0].oidc[0].issuer, "https://", "")
+  name        = "us-staffing-dev"
+  namespace   = "us-staffing-dev"
+  region      = "ap-south-1"
+  secret_name = data.aws_secretsmanager_secret.db.name
+  secret_arn  = data.aws_secretsmanager_secret.db.arn
+  # WHY: the database secret uses this customer-managed key (same as EKS secrets).
+  secret_kms_key_arn = "arn:aws:kms:ap-south-1:061624868468:key/926007ab-1855-49fa-ac56-65f283b59d38"
+  oidc_provider_arn  = data.aws_iam_openid_connect_provider.cluster.arn
+  oidc_host          = replace(data.aws_eks_cluster.this.identity[0].oidc[0].issuer, "https://", "")
 
   # WHY: the External Secrets operator must be installed first (it owns the CRDs).
   depends_on = [module.external_secrets]
