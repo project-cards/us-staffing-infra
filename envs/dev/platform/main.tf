@@ -67,6 +67,29 @@ module "aws_lb_controller" {
   oidc_host         = replace(data.aws_eks_cluster.this.identity[0].oidc[0].issuer, "https://", "")
 }
 
+# WHY: the dev database's password, held by RDS in Secrets Manager. It's looked
+#      up here only, not written anywhere. Creates nothing.
+data "aws_secretsmanager_secret" "db" {
+  name = "rds!db-67d4e1c5-31f7-4c55-a25a-b345b4d51415"
+}
+
+# WHY: copies the database username and password into the app's namespace, so the
+#      app reads them at runtime and the password never sits in Git (item 13).
+module "app_database_secret" {
+  source = "../../../modules/app-database-secret"
+
+  name              = "us-staffing-dev"
+  namespace         = "us-staffing-dev"
+  region            = "ap-south-1"
+  secret_name       = data.aws_secretsmanager_secret.db.name
+  secret_arn        = data.aws_secretsmanager_secret.db.arn
+  oidc_provider_arn = data.aws_iam_openid_connect_provider.cluster.arn
+  oidc_host         = replace(data.aws_eks_cluster.this.identity[0].oidc[0].issuer, "https://", "")
+
+  # WHY: the External Secrets operator must be installed first (it owns the CRDs).
+  depends_on = [module.external_secrets]
+}
+
 # WHY: the cluster's login provider. The External Secrets role trusts it, so
 #      only pods of the right service account can use that role.
 # CREATES NOTHING: a lookup of the provider that already exists (in the EKS stack).
