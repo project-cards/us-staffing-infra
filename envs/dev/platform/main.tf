@@ -92,6 +92,31 @@ module "app_database_secret" {
   depends_on = [module.external_secrets]
 }
 
+# WHY: the dev database's address, for the API's connection strings. Looked up, not typed.
+# CREATES NOTHING: a lookup of the database that already exists.
+data "aws_db_instance" "dev" {
+  db_instance_identifier = "us-staffing-dev-postgres"
+}
+
+# WHY: gives the API its keys and connection strings (plan Step 5). The API's
+#      keys are set by hand in Secrets Manager; the database values are copied.
+module "app_api_secrets" {
+  source = "../../../modules/app-api-secrets"
+
+  name                  = "us-staffing-dev"
+  namespace             = "us-staffing-dev"
+  region                = "ap-south-1"
+  api_secret_name       = "us-staffing/api/dev"
+  db_secret_name        = data.aws_secretsmanager_secret.db.name
+  db_secret_arn         = data.aws_secretsmanager_secret.db.arn
+  db_secret_kms_key_arn = "arn:aws:kms:ap-south-1:061624868468:key/926007ab-1855-49fa-ac56-65f283b59d38"
+  db_host               = data.aws_db_instance.dev.address
+  oidc_provider_arn     = data.aws_iam_openid_connect_provider.cluster.arn
+  oidc_host             = replace(data.aws_eks_cluster.this.identity[0].oidc[0].issuer, "https://", "")
+
+  depends_on = [module.external_secrets]
+}
+
 # WHY: the cluster's login provider. The External Secrets role trusts it, so
 #      only pods of the right service account can use that role.
 # CREATES NOTHING: a lookup of the provider that already exists (in the EKS stack).
