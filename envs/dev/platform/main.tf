@@ -117,6 +117,15 @@ module "app_api_secrets" {
   depends_on = [module.external_secrets]
 }
 
+# WHY: a private bucket for the files the app receives (plan Step 7), and the
+#      API's role gets read and write on it only (plan Step 8).
+module "app_uploads" {
+  source = "../../../modules/app-uploads"
+
+  bucket_name   = "us-staffing-dev-uploads-061624868468"
+  api_role_name = "us-staffing-dev-api"
+}
+
 # WHY: the cluster's login provider. The External Secrets role trusts it, so
 #      only pods of the right service account can use that role.
 # CREATES NOTHING: a lookup of the provider that already exists (in the EKS stack).
