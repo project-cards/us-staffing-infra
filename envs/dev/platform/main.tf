@@ -126,6 +126,29 @@ module "app_uploads" {
   api_role_name = "us-staffing-dev-api"
 }
 
+# WHY: the private app subnets, so the bastion can sit inside the VPC.
+# CREATES NOTHING: a lookup of subnets that already exist (in the network stack).
+data "aws_subnets" "app" {
+  filter {
+    name   = "vpc-id"
+    values = [data.aws_vpc.this.id]
+  }
+  filter {
+    name   = "tag:tier"
+    values = ["app"]
+  }
+}
+
+# WHY: a machine inside the VPC for browser checks of the internal load balancer.
+#      Reached through Session Manager only: no open ports, no public address.
+module "bastion" {
+  source = "../../../modules/bastion"
+
+  name      = "us-staffing-dev"
+  vpc_id    = data.aws_vpc.this.id
+  subnet_id = sort(data.aws_subnets.app.ids)[0]
+}
+
 # WHY: the cluster's login provider. The External Secrets role trusts it, so
 #      only pods of the right service account can use that role.
 # CREATES NOTHING: a lookup of the provider that already exists (in the EKS stack).
