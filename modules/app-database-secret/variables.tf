@@ -53,7 +53,7 @@ variable "target_name" {
 variable "refresh_interval" {
   description = "How often the copy is refreshed from Secrets Manager."
   type        = string
-  default     = "1h"
+  default     = "5m"
 }
 
 variable "oidc_provider_arn" {

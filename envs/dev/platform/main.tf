@@ -149,6 +149,14 @@ module "bastion" {
   subnet_id = sort(data.aws_subnets.app.ids)[0]
 }
 
+# WHY: restarts the API when its Secret changes (the database password rotates every
+#      7 days). Opt-in per Deployment, so nothing else is restarted.
+module "reloader" {
+  source = "../../../modules/reloader"
+
+  chart_version = "2.2.21"
+}
+
 # WHY: the cluster's login provider. The External Secrets role trusts it, so
 #      only pods of the right service account can use that role.
 # CREATES NOTHING: a lookup of the provider that already exists (in the EKS stack).
