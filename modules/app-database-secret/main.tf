@@ -4,7 +4,7 @@
 # WHAT: copies the database username and password into the app's namespace,
 #       so the app's pods can read them as a Kubernetes Secret.
 # WHY: the app must not hold the password in Git. External Secrets reads it
-#      from Secrets Manager at runtime, and refreshes it every hour.
+#      from Secrets Manager at runtime, and refreshes it every 5 minutes.
 # CREATES:
 #   - a service account in the app's namespace, used only for this copy
 #   - an IAM role that only that service account can assume (IRSA), and a
