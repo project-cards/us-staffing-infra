@@ -26,6 +26,7 @@ module "eks" {
   # Who may use the cluster: the dev pipeline role, and your practice user.
   admin_principal_arns = [
     "arn:aws:iam::061624868468:role/us-staffing-github-dev",
+    "arn:aws:iam::061624868468:role/us-staffing-github-dev-narrow",
     "arn:aws:iam::061624868468:user/practice-admin",
     "arn:aws:iam::061624868468:user/pavan",
   ]
