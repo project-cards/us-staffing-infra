@@ -212,6 +212,35 @@ data "aws_iam_policy_document" "dev_narrow" {
     }
   }
 
+  # The app pipelines' push role: the EKS stack keeps one inline policy on it (describe-cluster).
+  # Limited to that role and that policy name only.
+  statement {
+    sid    = "EksAppPushRoleDescribePolicy"
+    effect = "Allow"
+    actions = [
+      "iam:GetRole",
+      "iam:GetRolePolicy",
+      "iam:PutRolePolicy",
+      "iam:DeleteRolePolicy",
+      "iam:ListRolePolicies",
+      "iam:ListAttachedRolePolicies",
+    ]
+    resources = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/us-staffing-app-ecr-push"]
+  }
+
+  statement {
+    sid       = "EksAppPushRoleDescribePolicyNameOnly"
+    effect    = "Allow"
+    actions   = ["iam:PutRolePolicy", "iam:DeleteRolePolicy"]
+    resources = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/us-staffing-app-ecr-push"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "iam:PolicyName"
+      values   = ["describe-cluster-us-staffing-dev"]
+    }
+  }
+
   # AMI lookup used by the CI machines.
   statement {
     sid       = "AmiParameter"
