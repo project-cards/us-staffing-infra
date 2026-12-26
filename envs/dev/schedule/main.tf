@@ -13,7 +13,7 @@ data "aws_caller_identity" "current" {}
 locals {
   name       = "us-staffing-dev-schedule"
   account_id = data.aws_caller_identity.current.account_id
-  machines   = ["us-staffing-dev-bastion", "us-staffing-dev-sonarqube", "us-staffing-dev-runner"]
+  machines   = ["us-staffing-dev-bastion", "us-staffing-dev-ci-sonarqube", "us-staffing-dev-ci-runner"]
   nodegroup  = "us-staffing-dev/general"
   db_arn     = "arn:aws:rds:${var.region}:${local.account_id}:db:us-staffing-dev-postgres"
 }
