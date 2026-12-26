@@ -1,0 +1,88 @@
+# ----------------------------------------------------------------------------
+# terraform-dev-schedule.yml
+#
+# Runs Terraform for the DEV schedule: the Lambda that stops and starts the dev
+# environment, and the nightly EventBridge Scheduler rule.
+#   - PLAN  on every pull request into develop (read-only role, changes nothing)
+#   - APPLY after the merge into develop (narrow dev role)
+# ----------------------------------------------------------------------------
+
+name: terraform-dev-schedule
+
+on:
+  pull_request:
+    branches: [develop]
+    paths: ["envs/dev/schedule/**", ".github/workflows/terraform-dev-schedule.yml"]
+  push:
+    branches: [develop]
+    paths: ["envs/dev/schedule/**", ".github/workflows/terraform-dev-schedule.yml"]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  TF_IN_AUTOMATION: "true"
+  AWS_REGION: ap-south-1
+  STACK_DIR: envs/dev/schedule
+
+jobs:
+  plan:
+    name: Plan (dev schedule)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+
+      - name: Log in to AWS (plan role on pull requests, narrow dev role on merges)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ github.event_name == 'pull_request' && vars.AWS_ROLE_ARN_PLAN || vars.AWS_ROLE_ARN_DEV_NARROW }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: plan-schedule-${{ github.run_id }}
+
+      - name: Check formatting and syntax
+        working-directory: ${{ env.STACK_DIR }}
+        run: |
+          terraform fmt -check -recursive
+          terraform init -input=false
+          terraform validate -no-color
+
+      - name: Plan
+        working-directory: ${{ env.STACK_DIR }}
+        run: terraform plan -input=false -no-color -detailed-exitcode
+
+  apply:
+    name: Apply (dev schedule)
+    needs: plan
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+
+      - name: Log in to AWS (narrow dev role)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN_DEV_NARROW }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: apply-schedule-${{ github.run_id }}
+
+      - name: Apply
+        working-directory: ${{ env.STACK_DIR }}
+        run: |
+          terraform init -input=false
+          terraform apply -input=false -auto-approve -no-color
