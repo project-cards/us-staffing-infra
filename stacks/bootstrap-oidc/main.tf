@@ -201,18 +201,6 @@ data "aws_kms_alias" "tfstate" {
 }
 
 data "aws_iam_policy_document" "plan_writes" {
-  # Lock row in DynamoDB (legacy locking, used by lock-test).
-  statement {
-    sid    = "LockRowForPlan"
-    effect = "Allow"
-    actions = [
-      "dynamodb:GetItem",
-      "dynamodb:PutItem",
-      "dynamodb:DeleteItem",
-    ]
-    resources = ["arn:aws:dynamodb:${var.region}:${data.aws_caller_identity.current.account_id}:table/us-staffing-tfstate-lock"]
-  }
-
   # Lock file in S3 (native locking, used by bootstrap stacks).
   statement {
     sid       = "LockFileForPlan"
