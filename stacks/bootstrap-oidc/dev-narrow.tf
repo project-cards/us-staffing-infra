@@ -4,7 +4,7 @@
 # A narrower dev role, to replace AdministratorAccess stack by stack.
 # Trust is the same as the dev role (merges into develop only). Permissions are
 # only what a stack needs: its state, EC2 in this region, and IAM roles and
-# instance profiles named us-staffing-dev-*. Stage 1: envs/dev/ci-tools. Stage 2 adds ECR and KMS for envs/shared/ecr.
+# instance profiles named us-staffing-dev-*. Stage 1: envs/dev/ci-tools. Stage 2 adds ECR and KMS (envs/shared/ecr) and RDS (envs/dev/data).
 # ----------------------------------------------------------------------------
 
 resource "aws_iam_role" "dev_narrow" {
@@ -89,6 +89,69 @@ data "aws_iam_policy_document" "dev_narrow" {
       test     = "StringEquals"
       variable = "aws:RequestedRegion"
       values   = [var.region]
+    }
+  }
+
+  # RDS for this project (envs/dev/data): the instance, its subnet group and parameter group.
+  statement {
+    sid     = "RdsProjectResources"
+    effect  = "Allow"
+    actions = ["rds:*"]
+    resources = [
+      "arn:aws:rds:${var.region}:${data.aws_caller_identity.current.account_id}:db:us-staffing-dev-*",
+      "arn:aws:rds:${var.region}:${data.aws_caller_identity.current.account_id}:subgrp:us-staffing-dev-*",
+      "arn:aws:rds:${var.region}:${data.aws_caller_identity.current.account_id}:pg:us-staffing-dev-*",
+      "arn:aws:rds:${var.region}:${data.aws_caller_identity.current.account_id}:snapshot:us-staffing-dev-*",
+      "arn:aws:rds:${var.region}:${data.aws_caller_identity.current.account_id}:cluster-pg:us-staffing-dev-*",
+    ]
+  }
+
+  # Read-only RDS calls (Describe*) cannot be limited by resource.
+  statement {
+    sid       = "RdsDescribe"
+    effect    = "Allow"
+    actions   = ["rds:Describe*", "rds:ListTagsForResource"]
+    resources = ["*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestedRegion"
+      values   = [var.region]
+    }
+  }
+
+  # RDS creates the master password secret ("rds!db-...") in Secrets Manager for us.
+  statement {
+    sid       = "RdsManagedSecrets"
+    effect    = "Allow"
+    actions   = ["secretsmanager:*"]
+    resources = ["arn:aws:secretsmanager:${var.region}:${data.aws_caller_identity.current.account_id}:secret:rds!*"]
+  }
+
+  statement {
+    sid       = "SecretsCreate"
+    effect    = "Allow"
+    actions   = ["secretsmanager:CreateSecret"]
+    resources = ["*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestedRegion"
+      values   = [var.region]
+    }
+  }
+
+  # RDS's service-linked role, created the first time RDS is used in the account.
+  statement {
+    sid       = "RdsServiceLinkedRole"
+    effect    = "Allow"
+    actions   = ["iam:CreateServiceLinkedRole"]
+    resources = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/aws-service-role/rds.amazonaws.com/*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "iam:AWSServiceName"
+      values   = ["rds.amazonaws.com"]
     }
   }
 
