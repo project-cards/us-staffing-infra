@@ -1,0 +1,48 @@
+# ----------------------------------------------------------------------------
+# terraform-validate.yml
+#
+# Formats and validates every Terraform stack on every pull request into develop.
+# No AWS access and nothing is planned or applied. It always runs (no path filter),
+# so it can be a required check for every change, including workflow-only changes.
+# ----------------------------------------------------------------------------
+
+name: terraform-validate
+
+on:
+  pull_request:
+    branches: [develop]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+env:
+  TF_IN_AUTOMATION: "true"
+
+jobs:
+  validate:
+    name: Validate (all stacks)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+
+      - name: Check formatting of every stack and module
+        run: terraform fmt -check -recursive -no-color
+
+      - name: Validate every stack (no backend, no AWS)
+        run: |
+          set -euo pipefail
+          for dir in envs/dev/apps-config envs/dev/ci-tools envs/dev/data envs/dev/eks \
+                     envs/dev/network envs/dev/platform envs/shared/ecr \
+                     stacks/bootstrap stacks/bootstrap-oidc stacks/lock-test; do
+            echo "::group::$dir"
+            (cd "$dir" && terraform init -backend=false -input=false -no-color >/dev/null && terraform validate -no-color)
+            echo "::endgroup::"
+          done
