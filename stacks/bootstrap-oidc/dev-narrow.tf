@@ -4,7 +4,7 @@
 # A narrower dev role, to replace AdministratorAccess stack by stack.
 # Trust is the same as the dev role (merges into develop only). Permissions are
 # only what a stack needs: its state, EC2 in this region, and IAM roles and
-# instance profiles named us-staffing-dev-*. Stage 1: envs/dev/ci-tools. Stage 2 adds ECR and KMS (envs/shared/ecr) and RDS (envs/dev/data).
+# instance profiles named us-staffing-dev-*. Stage 1: envs/dev/ci-tools. Stage 2 adds ECR and KMS (envs/shared/ecr), RDS (envs/dev/data), and EKS (envs/dev/eks).
 # ----------------------------------------------------------------------------
 
 resource "aws_iam_role" "dev_narrow" {
@@ -152,6 +152,63 @@ data "aws_iam_policy_document" "dev_narrow" {
       test     = "StringEquals"
       variable = "iam:AWSServiceName"
       values   = ["rds.amazonaws.com"]
+    }
+  }
+
+  # EKS for this project (envs/dev/eks): the cluster, node group, add-ons and access entries.
+  statement {
+    sid     = "EksProjectResources"
+    effect  = "Allow"
+    actions = ["eks:*"]
+    resources = [
+      "arn:aws:eks:${var.region}:${data.aws_caller_identity.current.account_id}:cluster/us-staffing-dev",
+      "arn:aws:eks:${var.region}:${data.aws_caller_identity.current.account_id}:nodegroup/us-staffing-dev/*",
+      "arn:aws:eks:${var.region}:${data.aws_caller_identity.current.account_id}:addon/us-staffing-dev/*",
+      "arn:aws:eks:${var.region}:${data.aws_caller_identity.current.account_id}:access-entry/us-staffing-dev/*",
+      "arn:aws:eks:${var.region}:${data.aws_caller_identity.current.account_id}:podidentityassociation/us-staffing-dev/*",
+    ]
+  }
+
+  # Read-only EKS calls cannot be limited by resource.
+  statement {
+    sid       = "EksDescribe"
+    effect    = "Allow"
+    actions   = ["eks:Describe*", "eks:List*"]
+    resources = ["*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestedRegion"
+      values   = [var.region]
+    }
+  }
+
+  # The cluster's OIDC provider (for IAM roles for service accounts).
+  statement {
+    sid    = "EksOidcProvider"
+    effect = "Allow"
+    actions = [
+      "iam:CreateOpenIDConnectProvider",
+      "iam:GetOpenIDConnectProvider",
+      "iam:DeleteOpenIDConnectProvider",
+      "iam:TagOpenIDConnectProvider",
+      "iam:UntagOpenIDConnectProvider",
+      "iam:UpdateOpenIDConnectProviderThumbprint",
+    ]
+    resources = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:oidc-provider/oidc.eks.${var.region}.amazonaws.com/id/*"]
+  }
+
+  # EKS service-linked roles, created the first time EKS is used in the account.
+  statement {
+    sid       = "EksServiceLinkedRoles"
+    effect    = "Allow"
+    actions   = ["iam:CreateServiceLinkedRole"]
+    resources = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/aws-service-role/*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "iam:AWSServiceName"
+      values   = ["eks.amazonaws.com", "eks-nodegroup.amazonaws.com", "eks-fargate.amazonaws.com"]
     }
   }
 
