@@ -292,6 +292,20 @@ data "aws_iam_policy_document" "dev_narrow" {
     ]
   }
 
+  # Listing log groups cannot be limited by name (read-only, region only).
+  statement {
+    sid       = "LogsDescribe"
+    effect    = "Allow"
+    actions   = ["logs:DescribeLogGroups"]
+    resources = ["*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestedRegion"
+      values   = [var.region]
+    }
+  }
+
   # AMI lookup used by the CI machines.
   statement {
     sid       = "AmiParameter"
