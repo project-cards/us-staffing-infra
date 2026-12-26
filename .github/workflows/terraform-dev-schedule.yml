@@ -57,7 +57,7 @@ jobs:
 
       - name: Plan
         working-directory: ${{ env.STACK_DIR }}
-        run: terraform plan -input=false -no-color -detailed-exitcode
+        run: terraform plan -input=false -no-color
 
   apply:
     name: Apply (dev schedule)
