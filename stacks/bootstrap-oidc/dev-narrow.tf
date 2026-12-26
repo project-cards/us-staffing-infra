@@ -1,0 +1,84 @@
+# ----------------------------------------------------------------------------
+# dev-narrow.tf
+#
+# A narrower dev role, to replace AdministratorAccess stack by stack.
+# Trust is the same as the dev role (merges into develop only). Permissions are
+# only what a stack needs: its state, EC2 in this region, and IAM roles and
+# instance profiles named us-staffing-dev-*. Stage 1 is tested on envs/dev/ci-tools.
+# ----------------------------------------------------------------------------
+
+resource "aws_iam_role" "dev_narrow" {
+  name                 = "us-staffing-github-dev-narrow"
+  description          = "Narrow dev role for GitHub Actions on develop (stage 1: ci-tools)"
+  assume_role_policy   = data.aws_iam_policy_document.dev_trust.json
+  max_session_duration = 3600
+}
+
+data "aws_iam_policy_document" "dev_narrow" {
+  # Terraform state in S3 (and the lock file next to it).
+  statement {
+    sid       = "StateBucketList"
+    effect    = "Allow"
+    actions   = ["s3:ListBucket"]
+    resources = ["arn:aws:s3:::us-staffing-tfstate-${data.aws_caller_identity.current.account_id}-${var.region}"]
+  }
+
+  statement {
+    sid       = "StateObjects"
+    effect    = "Allow"
+    actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+    resources = ["arn:aws:s3:::us-staffing-tfstate-${data.aws_caller_identity.current.account_id}-${var.region}/*"]
+  }
+
+  # Encrypt and decrypt the state with its key.
+  statement {
+    sid       = "StateKey"
+    effect    = "Allow"
+    actions   = ["kms:Decrypt", "kms:Encrypt", "kms:GenerateDataKey", "kms:DescribeKey"]
+    resources = [data.aws_kms_alias.tfstate.target_key_arn]
+  }
+
+  # EC2 in this region only (create calls cannot be limited to one resource).
+  statement {
+    sid       = "Ec2InRegion"
+    effect    = "Allow"
+    actions   = ["ec2:*"]
+    resources = ["*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestedRegion"
+      values   = [var.region]
+    }
+  }
+
+  # IAM only for the dev stack's own roles and instance profiles.
+  statement {
+    sid     = "IamDevNamesOnly"
+    effect  = "Allow"
+    actions = ["iam:*"]
+    resources = [
+      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/us-staffing-dev-*",
+      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:instance-profile/us-staffing-dev-*",
+    ]
+  }
+
+  # AMI lookup used by the CI machines.
+  statement {
+    sid       = "AmiParameter"
+    effect    = "Allow"
+    actions   = ["ssm:GetParameter", "ssm:GetParameters"]
+    resources = ["arn:aws:ssm:${var.region}::parameter/aws/service/ami-amazon-linux-latest/*"]
+  }
+}
+
+resource "aws_iam_role_policy" "dev_narrow" {
+  name   = "dev-narrow-stage1"
+  role   = aws_iam_role.dev_narrow.id
+  policy = data.aws_iam_policy_document.dev_narrow.json
+}
+
+output "dev_narrow_role_arn" {
+  description = "Set as the repository variable AWS_ROLE_ARN_DEV_NARROW for the infra repo."
+  value       = aws_iam_role.dev_narrow.arn
+}
