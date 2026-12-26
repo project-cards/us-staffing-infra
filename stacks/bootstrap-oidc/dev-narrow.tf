@@ -267,6 +267,31 @@ data "aws_iam_policy_document" "dev_narrow" {
     resources = ["*"]
   }
 
+  # Dev schedule (envs/dev/schedule): the Lambda that stops and starts dev, its nightly rule, and logs.
+  statement {
+    sid       = "ScheduleLambda"
+    effect    = "Allow"
+    actions   = ["lambda:*"]
+    resources = ["arn:aws:lambda:${var.region}:${data.aws_caller_identity.current.account_id}:function:us-staffing-dev-*"]
+  }
+
+  statement {
+    sid       = "ScheduleRules"
+    effect    = "Allow"
+    actions   = ["scheduler:*"]
+    resources = ["arn:aws:scheduler:${var.region}:${data.aws_caller_identity.current.account_id}:schedule/default/us-staffing-dev-*"]
+  }
+
+  statement {
+    sid     = "ScheduleLogs"
+    effect  = "Allow"
+    actions = ["logs:*"]
+    resources = [
+      "arn:aws:logs:${var.region}:${data.aws_caller_identity.current.account_id}:log-group:/aws/lambda/us-staffing-dev-*",
+      "arn:aws:logs:${var.region}:${data.aws_caller_identity.current.account_id}:log-group:/aws/lambda/us-staffing-dev-*:*",
+    ]
+  }
+
   # AMI lookup used by the CI machines.
   statement {
     sid       = "AmiParameter"
