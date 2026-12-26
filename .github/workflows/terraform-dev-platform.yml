@@ -45,7 +45,7 @@ jobs:
       - name: Log in to AWS (plan role on pull requests, dev role on merges)
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ github.event_name == 'pull_request' && vars.AWS_ROLE_ARN_PLAN || vars.AWS_ROLE_ARN_DEV }}
+          role-to-assume: ${{ github.event_name == 'pull_request' && vars.AWS_ROLE_ARN_PLAN || vars.AWS_ROLE_ARN_DEV_NARROW }}
           aws-region: ${{ env.AWS_REGION }}
           role-session-name: plan-platform-${{ github.run_id }}
 
@@ -99,7 +99,7 @@ jobs:
       - name: Log in to AWS (dev role)
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ vars.AWS_ROLE_ARN_DEV }}
+          role-to-assume: ${{ vars.AWS_ROLE_ARN_DEV_NARROW }}
           aws-region: ${{ env.AWS_REGION }}
           role-session-name: apply-platform-${{ github.run_id }}
 
