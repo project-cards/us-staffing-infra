@@ -241,6 +241,24 @@ data "aws_iam_policy_document" "dev_narrow" {
     }
   }
 
+  # Platform stack (envs/dev/platform): the uploads bucket and the app's secrets.
+  statement {
+    sid     = "UploadsBucketProject"
+    effect  = "Allow"
+    actions = ["s3:*"]
+    resources = [
+      "arn:aws:s3:::us-staffing-dev-uploads-${data.aws_caller_identity.current.account_id}",
+      "arn:aws:s3:::us-staffing-dev-uploads-${data.aws_caller_identity.current.account_id}/*",
+    ]
+  }
+
+  statement {
+    sid       = "AppSecretsProject"
+    effect    = "Allow"
+    actions   = ["secretsmanager:*"]
+    resources = ["arn:aws:secretsmanager:${var.region}:${data.aws_caller_identity.current.account_id}:secret:us-staffing/*"]
+  }
+
   # AMI lookup used by the CI machines.
   statement {
     sid       = "AmiParameter"
