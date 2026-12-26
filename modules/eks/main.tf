@@ -190,6 +190,12 @@ resource "aws_eks_node_group" "general" {
   })
 
   depends_on = [aws_iam_role_policy_attachment.node]
+
+  # Cluster Autoscaler changes desired_size at runtime. Ignore it here so an apply
+  # does not reset the group to node_desired_size.
+  lifecycle {
+    ignore_changes = [scaling_config[0].desired_size]
+  }
 }
 
 # ----------------------------------------------------------------------------
