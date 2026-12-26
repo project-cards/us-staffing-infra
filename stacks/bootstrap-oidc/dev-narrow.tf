@@ -4,7 +4,7 @@
 # A narrower dev role, to replace AdministratorAccess stack by stack.
 # Trust is the same as the dev role (merges into develop only). Permissions are
 # only what a stack needs: its state, EC2 in this region, and IAM roles and
-# instance profiles named us-staffing-dev-*. Stage 1 is tested on envs/dev/ci-tools.
+# instance profiles named us-staffing-dev-*. Stage 1: envs/dev/ci-tools. Stage 2 adds ECR and KMS for envs/shared/ecr.
 # ----------------------------------------------------------------------------
 
 resource "aws_iam_role" "dev_narrow" {
@@ -61,6 +61,35 @@ data "aws_iam_policy_document" "dev_narrow" {
       "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/us-staffing-dev-*",
       "arn:aws:iam::${data.aws_caller_identity.current.account_id}:instance-profile/us-staffing-dev-*",
     ]
+  }
+
+  # ECR repositories for this project (envs/shared/ecr): create, tag and lifecycle rules.
+  statement {
+    sid       = "EcrProjectRepos"
+    effect    = "Allow"
+    actions   = ["ecr:*"]
+    resources = ["arn:aws:ecr:${var.region}:${data.aws_caller_identity.current.account_id}:repository/us-staffing-*"]
+  }
+
+  statement {
+    sid       = "EcrAuthToken"
+    effect    = "Allow"
+    actions   = ["ecr:GetAuthorizationToken"]
+    resources = ["*"]
+  }
+
+  # KMS keys for the images and the signing key (creating a key cannot be limited by name), in this region only.
+  statement {
+    sid       = "KmsInRegion"
+    effect    = "Allow"
+    actions   = ["kms:*"]
+    resources = ["*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestedRegion"
+      values   = [var.region]
+    }
   }
 
   # AMI lookup used by the CI machines.
