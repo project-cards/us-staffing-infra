@@ -259,6 +259,14 @@ data "aws_iam_policy_document" "dev_narrow" {
     resources = ["arn:aws:secretsmanager:${var.region}:${data.aws_caller_identity.current.account_id}:secret:us-staffing/*"]
   }
 
+  # Listing OIDC providers cannot be limited by resource (read-only).
+  statement {
+    sid       = "IamListOidcProviders"
+    effect    = "Allow"
+    actions   = ["iam:ListOpenIDConnectProviders"]
+    resources = ["*"]
+  }
+
   # AMI lookup used by the CI machines.
   statement {
     sid       = "AmiParameter"
